@@ -3,6 +3,7 @@ package com.snacknudge.app;
 import android.Manifest;
 import android.app.Activity;
 import android.app.TimePickerDialog;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Typeface;
 import android.os.Build;
@@ -32,6 +33,8 @@ public class MainActivity extends Activity {
     private TextView toggle, statusLabel, count, countCaption, next, startTime, endTime;
     private ImageView statusDot;
     private LinearLayout chips;
+    private Journal journal;
+    private View pagePause, pageJournal, tabPause, tabJournal;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -90,12 +93,49 @@ public class MainActivity extends Activity {
         });
 
         refresh(null);
+
+        journal = new Journal(this);
+        pagePause = findViewById(R.id.page_pause);
+        pageJournal = findViewById(R.id.page_journal);
+        tabPause = findViewById(R.id.tab_pause);
+        tabJournal = findViewById(R.id.tab_journal);
+        tabPause.setOnClickListener(v -> { haptic(v); showTab(false); });
+        tabJournal.setOnClickListener(v -> { haptic(v); showTab(true); });
+        showTab(savedInstanceState != null && savedInstanceState.getBoolean("journal"));
+    }
+
+    private void showTab(boolean journalTab) {
+        View show = journalTab ? pageJournal : pagePause;
+        View hide = journalTab ? pagePause : pageJournal;
+        tabJournal.setSelected(journalTab);
+        tabPause.setSelected(!journalTab);
+        hide.setVisibility(View.GONE);
+        if (show.getVisibility() != View.VISIBLE) {
+            show.setAlpha(0f);
+            show.setTranslationY(dp(12));
+            show.setVisibility(View.VISIBLE);
+            show.animate().alpha(1f).translationY(0).setDuration(220).start();
+        }
+        if (journalTab) journal.refresh(); else refresh(null);
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putBoolean("journal", tabJournal.isSelected());
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        journal.onActivityResult(req, res, data);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         refresh(null);
+        if (journal != null) journal.refresh();
     }
 
     private void buildChips() {
