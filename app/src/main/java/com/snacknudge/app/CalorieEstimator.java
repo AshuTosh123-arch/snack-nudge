@@ -16,6 +16,7 @@ final class CalorieEstimator {
     static final class Result {
         String label;
         int kcal;
+        int protein;
         String items; // "Dal · 180, Rice · 260"
     }
 
@@ -23,8 +24,8 @@ final class CalorieEstimator {
             "Estimate the calories in this meal photo. Identify each food item and a realistic "
             + "portion size from what is visible (Indian home food is common). Reply with JSON only, "
             + "no other text: {\"label\": \"short meal name, max 4 words\", \"total_kcal\": integer, "
-            + "\"items\": [{\"name\": string, \"kcal\": integer}]}. If the photo shows no food, "
-            + "use label \"Not food\" and total_kcal 0.";
+            + "\"protein_g\": integer, \"items\": [{\"name\": string, \"kcal\": integer, \"protein_g\": integer}]}. If the photo shows no food, "
+            + "use label \"Not food\" and zeros.";
 
     private CalorieEstimator() {}
 
@@ -53,13 +54,15 @@ final class CalorieEstimator {
         Result r = new Result();
         r.label = j.optString("label", "Meal");
         r.kcal = Math.max(0, j.optInt("total_kcal", 0));
+        r.protein = Math.max(0, j.optInt("protein_g", 0));
         JSONArray items = j.optJSONArray("items");
         StringBuilder sb = new StringBuilder();
         if (items != null) {
             for (int i = 0; i < items.length(); i++) {
                 JSONObject it = items.getJSONObject(i);
                 if (sb.length() > 0) sb.append("\n");
-                sb.append(it.optString("name")).append(" · ").append(it.optInt("kcal")).append(" kcal");
+                sb.append(it.optString("name")).append(" · ").append(it.optInt("kcal")).append(" kcal · ")
+                        .append(it.optInt("protein_g")).append(" g protein");
             }
         }
         r.items = sb.toString();

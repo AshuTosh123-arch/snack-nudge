@@ -8,6 +8,7 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.drawable.Icon;
 
 import java.util.Calendar;
 
@@ -106,6 +107,10 @@ public final class NudgeScheduler {
                 new Intent(c, MainActivity.class),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
+        PendingIntent beat = PendingIntent.getBroadcast(c, 2,
+                new Intent(c, WinReceiver.class).setAction(WinReceiver.ACTION_CRAVING),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
         Notification n = new Notification.Builder(c, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_nudge)
                 .setColor(0xFFFF5A36)
@@ -114,8 +119,38 @@ public final class NudgeScheduler {
                 .setStyle(new Notification.BigTextStyle().bigText(msg))
                 .setContentIntent(open)
                 .setAutoCancel(true)
+                .addAction(new Notification.Action.Builder(
+                        Icon.createWithResource(c, R.drawable.ic_stat_nudge),
+                        "I beat it", beat).build())
                 .build();
         // Same id each time, so nudges replace each other instead of piling up.
+        c.getSystemService(NotificationManager.class).notify(42, n);
+    }
+
+    private static final String[] CONFIRM = {
+        "Look at you, having self-control. Disgusting. Proud of you.",
+        "Logged. The snack lost. You won. Write it down. Actually, I did.",
+        "Craving defeated. The fridge is in shambles.",
+        "Fine. That was impressive. Don't let it go to your head.",
+        "One craving down. The namkeen is filing a complaint.",
+        "Respect. Grudging, sarcastic respect."
+    };
+
+    static void showConfirmation(Context c, int countToday) {
+        ensureChannel(c);
+        String msg = CONFIRM[(int) (Math.random() * CONFIRM.length)];
+        PendingIntent open = PendingIntent.getActivity(c, 4,
+                new Intent(c, MainActivity.class).putExtra("tab", 1),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Notification n = new Notification.Builder(c, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_stat_nudge)
+                .setColor(0xFFFF5A36)
+                .setContentTitle(countToday == 1 ? "1 craving beaten today" : countToday + " cravings beaten today")
+                .setContentText(msg)
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .setTimeoutAfter(15000)
+                .build();
         c.getSystemService(NotificationManager.class).notify(42, n);
     }
 

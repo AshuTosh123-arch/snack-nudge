@@ -4,6 +4,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
 
     <queries>
         <intent>
@@ -33,6 +34,8 @@
             android:grantUriPermissions="true" />
 
         <receiver android:name=".NudgeReceiver" android:exported="false" />
+        <receiver android:name=".WinReceiver" android:exported="false" />
+        <receiver android:name=".WeeklyReceiver" android:exported="false" />
 
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>

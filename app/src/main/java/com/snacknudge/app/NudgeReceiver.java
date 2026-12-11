@@ -18,6 +18,7 @@ public class NudgeReceiver extends BroadcastReceiver {
         final Context app = context.getApplicationContext();
         new Thread(() -> {
             try {
+                StepTracker.readBlocking(app);
                 NudgeScheduler.showNudge(app);
             } finally {
                 pending.finish();

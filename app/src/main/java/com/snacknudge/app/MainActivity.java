@@ -34,7 +34,9 @@ public class MainActivity extends Activity {
     private ImageView statusDot;
     private LinearLayout chips;
     private Journal journal;
-    private View pagePause, pageJournal, tabPause, tabJournal;
+    private Progress progress;
+    private View[] pages, tabs;
+    private int currentTab;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -42,11 +44,14 @@ public class MainActivity extends Activity {
         setContentView(R.layout.activity_main);
         NudgeScheduler.ensureChannel(this);
 
-        if (Build.VERSION.SDK_INT >= 33 &&
-                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
-                        != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
-        }
+        java.util.List<String> perms = new java.util.ArrayList<>();
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) perms.add(Manifest.permission.POST_NOTIFICATIONS);
+        if (Build.VERSION.SDK_INT >= 29 && StepTracker.hasSensor(this)
+                && checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION)
+                != PackageManager.PERMISSION_GRANTED) perms.add(Manifest.permission.ACTIVITY_RECOGNITION);
+        if (!perms.isEmpty()) requestPermissions(perms.toArray(new String[0]), 1);
+        WeeklyReview.schedule(this);
 
         toggle = findViewById(R.id.toggle);
         statusLabel = findViewById(R.id.status_label);
@@ -101,47 +106,57 @@ public class MainActivity extends Activity {
         refresh(null);
 
         journal = new Journal(this);
-        pagePause = findViewById(R.id.page_pause);
-        pageJournal = findViewById(R.id.page_journal);
-        tabPause = findViewById(R.id.tab_pause);
-        tabJournal = findViewById(R.id.tab_journal);
-        tabPause.setOnClickListener(v -> { haptic(v); showTab(false); });
-        tabJournal.setOnClickListener(v -> { haptic(v); showTab(true); });
-        showTab(savedInstanceState != null && savedInstanceState.getBoolean("journal"));
+        progress = new Progress(this, journal::refresh);
+        pages = new View[]{findViewById(R.id.page_pause), findViewById(R.id.page_journal),
+                findViewById(R.id.page_progress)};
+        tabs = new View[]{findViewById(R.id.tab_pause), findViewById(R.id.tab_journal),
+                findViewById(R.id.tab_progress)};
+        for (int i = 0; i < tabs.length; i++) {
+            final int idx = i;
+            tabs[i].setOnClickListener(v -> { haptic(v); showTab(idx); });
+        }
+        int start = getIntent().getIntExtra("tab", 0);
+        if (savedInstanceState != null) start = savedInstanceState.getInt("tab", start);
+        showTab(start);
     }
 
-    private void showTab(boolean journalTab) {
-        View show = journalTab ? pageJournal : pagePause;
-        View hide = journalTab ? pagePause : pageJournal;
-        tabJournal.setSelected(journalTab);
-        tabPause.setSelected(!journalTab);
-        hide.setVisibility(View.GONE);
+    private void showTab(int t) {
+        currentTab = t;
+        for (int i = 0; i < pages.length; i++) {
+            tabs[i].setSelected(i == t);
+            if (i != t) pages[i].setVisibility(View.GONE);
+        }
+        View show = pages[t];
         if (show.getVisibility() != View.VISIBLE) {
             show.setAlpha(0f);
             show.setTranslationY(dp(12));
             show.setVisibility(View.VISIBLE);
             show.animate().alpha(1f).translationY(0).setDuration(220).start();
         }
-        if (journalTab) journal.refresh(); else refresh(null);
+        if (t == 1) journal.refreshSteps();
+        else if (t == 2) progress.refresh();
+        else refresh(null);
     }
 
     @Override
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
-        out.putBoolean("journal", tabJournal.isSelected());
+        out.putInt("tab", currentTab);
     }
 
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
         journal.onActivityResult(req, res, data);
+        progress.onActivityResult(req, res, data);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         refresh(null);
-        if (journal != null) journal.refresh();
+        if (journal != null) journal.refreshSteps();
+        if (progress != null) progress.refresh();
     }
 
     private void buildChips() {
@@ -241,9 +256,16 @@ public class MainActivity extends Activity {
 
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
-        if (results.length > 0 && results[0] != PackageManager.PERMISSION_GRANTED) {
-            Toast.makeText(this, "Notifications are off, so nudges can't appear.",
-                    Toast.LENGTH_LONG).show();
+        for (int i = 0; i < perms.length && i < results.length; i++) {
+            boolean ok = results[i] == PackageManager.PERMISSION_GRANTED;
+            if (Manifest.permission.POST_NOTIFICATIONS.equals(perms[i]) && !ok) {
+                Toast.makeText(this, "Notifications are off, so nudges can't appear.",
+                        Toast.LENGTH_LONG).show();
+            }
+            if (Build.VERSION.SDK_INT >= 29
+                    && Manifest.permission.ACTIVITY_RECOGNITION.equals(perms[i]) && ok) {
+                journal.refreshSteps();
+            }
         }
     }
 }

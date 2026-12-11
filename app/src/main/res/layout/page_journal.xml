@@ -17,7 +17,7 @@
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="32dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
@@ -25,24 +25,25 @@
                 style="@style/Label"
                 android:layout_width="0dp"
                 android:layout_weight="1"
-                android:text="Journal"
+                android:text="Today"
                 android:textColor="@color/ink" />
 
             <TextView
-                android:id="@+id/api_key"
+                android:id="@+id/streak_chip"
                 style="@style/Label"
+                android:background="@drawable/bg_streak"
                 android:paddingStart="12dp"
-                android:paddingTop="8dp"
-                android:paddingBottom="8dp"
-                android:text="AI key"
-                android:textColor="@color/ink" />
+                android:paddingTop="6dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="6dp"
+                android:textColor="@color/cream" />
         </LinearLayout>
 
         <TextView
             android:id="@+id/journal_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="28dp"
+            android:layout_marginTop="22dp"
             android:fontFamily="serif"
             android:lineSpacingMultiplier="0.92"
             android:textColor="@color/ink"
@@ -55,16 +56,16 @@
             android:layout_marginTop="22dp"
             android:orientation="horizontal" />
 
-        <!-- Weight -->
+        <!-- Budget -->
         <LinearLayout
-            android:id="@+id/weight_card"
+            android:id="@+id/budget_card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:background="@drawable/bg_card_sand"
+            android:layout_marginTop="22dp"
+            android:background="@drawable/bg_card_dark"
             android:foreground="?android:attr/selectableItemBackground"
             android:orientation="vertical"
-            android:padding="22dp">
+            android:padding="24dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -72,77 +73,184 @@
                 android:orientation="horizontal">
 
                 <TextView
+                    android:id="@+id/budget_label"
                     style="@style/Label"
                     android:layout_width="0dp"
                     android:layout_weight="1"
-                    android:text="Weight" />
+                    android:textColor="@color/cream_dim" />
 
                 <TextView
-                    android:id="@+id/weight_hint"
+                    android:id="@+id/budget_of"
                     style="@style/Label"
-                    android:textColor="@color/accent" />
+                    android:textColor="@color/cream_dim" />
             </LinearLayout>
+
+            <TextView
+                android:id="@+id/budget_value"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:fontFamily="serif"
+                android:includeFontPadding="false"
+                android:textColor="@color/cream"
+                android:textSize="76sp" />
+
+            <com.snacknudge.app.MeterView
+                android:id="@+id/budget_bar"
+                android:layout_width="match_parent"
+                android:layout_height="10dp"
+                android:layout_marginTop="16dp" />
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:gravity="bottom"
+                android:layout_marginTop="20dp"
                 android:orientation="horizontal">
 
-                <TextView
-                    android:id="@+id/weight_value"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="serif"
-                    android:includeFontPadding="false"
-                    android:textColor="@color/ink"
-                    android:textSize="60sp" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:layout_marginBottom="10dp"
-                    android:fontFamily="serif"
-                    android:text="kg"
-                    android:textColor="@color/ink_soft"
-                    android:textSize="20sp" />
-
-                <View
+                <LinearLayout
                     android:layout_width="0dp"
-                    android:layout_height="1dp"
-                    android:layout_weight="1" />
-
-                <TextView
-                    android:id="@+id/weight_delta"
-                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="12dp"
-                    android:textColor="@color/ink_soft"
-                    android:textSize="13sp" />
-            </LinearLayout>
+                    android:layout_weight="1"
+                    android:orientation="vertical">
 
-            <com.snacknudge.app.WeightChart
-                android:id="@+id/weight_chart"
-                android:layout_width="match_parent"
-                android:layout_height="64dp"
-                android:layout_marginTop="12dp" />
+                    <TextView style="@style/Label" android:text="Eaten" android:textColor="@color/cream_dim" />
+
+                    <TextView
+                        android:id="@+id/eaten_value"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:fontFamily="serif"
+                        android:textColor="@color/cream"
+                        android:textSize="22sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1.3"
+                    android:orientation="vertical">
+
+                    <TextView style="@style/Label" android:text="Protein" android:textColor="@color/cream_dim" />
+
+                    <TextView
+                        android:id="@+id/protein_value"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:fontFamily="serif"
+                        android:textColor="@color/cream"
+                        android:textSize="22sp" />
+
+                    <com.snacknudge.app.MeterView
+                        android:id="@+id/protein_bar"
+                        android:layout_width="match_parent"
+                        android:layout_height="6dp"
+                        android:layout_marginTop="8dp" />
+                </LinearLayout>
+            </LinearLayout>
         </LinearLayout>
 
-        <!-- Calories -->
+        <!-- Wins -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:background="@drawable/bg_card_dark"
-            android:orientation="vertical"
-            android:padding="22dp">
+            android:orientation="horizontal">
 
-            <TextView
-                style="@style/Label"
-                android:text="On the plate · rough estimate"
-                android:textColor="@color/cream_dim" />
+            <LinearLayout
+                android:id="@+id/craving_card"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_card_sand"
+                android:foreground="?android:attr/selectableItemBackground"
+                android:orientation="vertical"
+                android:padding="20dp">
+
+                <TextView style="@style/Label" android:text="Cravings beaten" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/craving_count"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:fontFamily="serif"
+                        android:includeFontPadding="false"
+                        android:textColor="@color/ink"
+                        android:textSize="52sp" />
+
+                    <TextView
+                        android:id="@+id/craving_plus"
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
+                        android:background="@drawable/bg_circle_ink"
+                        android:gravity="center"
+                        android:text="+"
+                        android:textColor="@color/cream"
+                        android:textSize="24sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="Hold to undo"
+                    android:textColor="@color/ink_soft"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/workout_card"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_card_toggle"
+                android:foreground="?android:attr/selectableItemBackground"
+                android:orientation="vertical"
+                android:padding="20dp">
+
+                <TextView
+                    android:id="@+id/workout_label"
+                    style="@style/Label"
+                    android:text="Workout" />
+
+                <TextView
+                    android:id="@+id/workout_value"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:fontFamily="serif"
+                    android:textSize="30sp" />
+
+                <TextView
+                    android:id="@+id/workout_sub"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:textSize="11sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Steps -->
+        <LinearLayout
+            android:id="@+id/steps_card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_card_sand"
+            android:foreground="?android:attr/selectableItemBackground"
+            android:orientation="vertical"
+            android:padding="20dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -150,32 +258,70 @@
                 android:gravity="bottom"
                 android:orientation="horizontal">
 
-                <TextView
-                    android:id="@+id/kcal_total"
-                    android:layout_width="wrap_content"
+                <LinearLayout
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:fontFamily="serif"
-                    android:includeFontPadding="false"
-                    android:textColor="@color/cream"
-                    android:textSize="72sp" />
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView style="@style/Label" android:text="Steps" />
+
+                    <TextView
+                        android:id="@+id/steps_value"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:fontFamily="serif"
+                        android:includeFontPadding="false"
+                        android:textColor="@color/ink"
+                        android:textSize="36sp" />
+                </LinearLayout>
 
                 <TextView
+                    android:id="@+id/steps_sub"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:layout_marginBottom="12dp"
-                    android:fontFamily="serif"
-                    android:text="kcal"
-                    android:textColor="@color/accent"
-                    android:textSize="22sp" />
+                    android:layout_marginBottom="4dp"
+                    android:textColor="@color/ink_soft"
+                    android:textSize="13sp" />
             </LinearLayout>
 
+            <com.snacknudge.app.MeterView
+                android:id="@+id/steps_bar"
+                android:layout_width="match_parent"
+                android:layout_height="8dp"
+                android:layout_marginTop="14dp" />
+        </LinearLayout>
+
+        <!-- Weigh-in -->
+        <LinearLayout
+            android:id="@+id/weighin_row"
+            android:layout_width="match_parent"
+            android:layout_height="60dp"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_outline_pill"
+            android:foreground="?android:attr/selectableItemBackground"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="22dp"
+            android:paddingEnd="22dp">
+
             <TextView
-                android:id="@+id/plates_count"
+                android:id="@+id/weighin_text"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:fontFamily="sans-serif-medium"
+                android:textColor="@color/ink"
+                android:textSize="15sp" />
+
+            <TextView
+                android:id="@+id/weighin_end"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textColor="@color/cream_dim"
-                android:textSize="14sp" />
+                android:fontFamily="serif"
+                android:textColor="@color/accent"
+                android:textSize="20sp" />
         </LinearLayout>
 
         <TextView

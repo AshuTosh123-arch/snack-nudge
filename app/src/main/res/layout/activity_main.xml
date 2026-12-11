@@ -9,6 +9,8 @@
 
     <include layout="@layout/page_journal" />
 
+    <include layout="@layout/page_progress" />
+
     <LinearLayout
         android:id="@+id/tab_bar"
         android:layout_width="wrap_content"
@@ -22,7 +24,7 @@
 
         <TextView
             android:id="@+id/tab_pause"
-            android:layout_width="124dp"
+            android:layout_width="96dp"
             android:layout_height="48dp"
             android:background="@drawable/bg_tab"
             android:fontFamily="sans-serif-medium"
@@ -33,12 +35,23 @@
 
         <TextView
             android:id="@+id/tab_journal"
-            android:layout_width="124dp"
+            android:layout_width="96dp"
             android:layout_height="48dp"
             android:background="@drawable/bg_tab"
             android:fontFamily="sans-serif-medium"
             android:gravity="center"
-            android:text="Journal"
+            android:text="Today"
+            android:textColor="@color/tab_text"
+            android:textSize="15sp" />
+
+        <TextView
+            android:id="@+id/tab_progress"
+            android:layout_width="96dp"
+            android:layout_height="48dp"
+            android:background="@drawable/bg_tab"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:text="Progress"
             android:textColor="@color/tab_text"
             android:textSize="15sp" />
     </LinearLayout>

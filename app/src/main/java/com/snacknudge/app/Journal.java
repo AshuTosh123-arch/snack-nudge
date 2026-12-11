@@ -9,6 +9,7 @@ import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.Typeface;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.MediaStore;
@@ -21,6 +22,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
+import android.view.animation.OvershootInterpolator;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -36,11 +38,12 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** The Journal tab: daily weight, meal photos and AI calorie estimates. */
+/** The Today tab: calorie budget, protein, wins, steps, weigh-in and meal photos. */
 final class Journal {
 
     static final int REQ_CAMERA = 201;
     static final int REQ_GALLERY = 202;
+    static final int REQ_STEPS = 203;
     private static final String KEY_API = NudgeScheduler.KEY_API;
     private static final String KEY_PENDING = "pending_photo";
     private static final String KEY_PENDING_DAY = "pending_day";
@@ -50,11 +53,13 @@ final class Journal {
     private final SharedPreferences prefs;
     private final ExecutorService exec = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final SimpleDateFormat keyFmt = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
     private final Calendar selected = Calendar.getInstance();
 
-    private final TextView title, weightValue, weightDelta, weightHint, kcalTotal, platesCount, empty;
-    private final WeightChart chart;
+    private final TextView title, streak, budgetLabel, budgetOf, budgetValue, eaten, protein,
+            cravingCount, workoutLabel, workoutValue, workoutSub, stepsValue, stepsSub,
+            weighinText, weighinEnd, empty;
+    private final MeterView budgetBar, proteinBar, stepsBar;
+    private final View workoutCard;
     private final LinearLayout weekStrip, mealList;
 
     Journal(Activity activity) {
@@ -63,19 +68,66 @@ final class Journal {
         prefs = NudgeScheduler.prefs(a);
 
         title = a.findViewById(R.id.journal_title);
-        weightValue = a.findViewById(R.id.weight_value);
-        weightDelta = a.findViewById(R.id.weight_delta);
-        weightHint = a.findViewById(R.id.weight_hint);
-        kcalTotal = a.findViewById(R.id.kcal_total);
-        platesCount = a.findViewById(R.id.plates_count);
+        streak = a.findViewById(R.id.streak_chip);
+        budgetLabel = a.findViewById(R.id.budget_label);
+        budgetOf = a.findViewById(R.id.budget_of);
+        budgetValue = a.findViewById(R.id.budget_value);
+        eaten = a.findViewById(R.id.eaten_value);
+        protein = a.findViewById(R.id.protein_value);
+        budgetBar = a.findViewById(R.id.budget_bar);
+        proteinBar = a.findViewById(R.id.protein_bar);
+        cravingCount = a.findViewById(R.id.craving_count);
+        workoutCard = a.findViewById(R.id.workout_card);
+        workoutLabel = a.findViewById(R.id.workout_label);
+        workoutValue = a.findViewById(R.id.workout_value);
+        workoutSub = a.findViewById(R.id.workout_sub);
+        stepsValue = a.findViewById(R.id.steps_value);
+        stepsSub = a.findViewById(R.id.steps_sub);
+        stepsBar = a.findViewById(R.id.steps_bar);
+        weighinText = a.findViewById(R.id.weighin_text);
+        weighinEnd = a.findViewById(R.id.weighin_end);
         empty = a.findViewById(R.id.meals_empty);
-        chart = a.findViewById(R.id.weight_chart);
         weekStrip = a.findViewById(R.id.week_strip);
         mealList = a.findViewById(R.id.meal_list);
 
-        a.findViewById(R.id.weight_card).setOnClickListener(v -> { haptic(v); editWeight(); });
+        int cream = a.getColor(R.color.cream), ink = a.getColor(R.color.ink),
+                accent = a.getColor(R.color.accent);
+        budgetBar.setColors(0x26F4EFE6, cream, accent, ink);
+        proteinBar.setColors(0x26F4EFE6, accent, accent, ink);
+        stepsBar.setColors(0x1F1B1B18, ink, accent, ink);
+
+        a.findViewById(R.id.budget_card).setOnClickListener(v -> {
+            haptic(v);
+            if (!Goals.hasProfile(a)) Setup.show(a, this::refresh);
+        });
+        View craving = a.findViewById(R.id.craving_card);
+        craving.setOnClickListener(v -> {
+            haptic(v);
+            db.addWin(key(selected), Db.WIN_CRAVING);
+            refresh();
+            bounce(cravingCount);
+        });
+        craving.setOnLongClickListener(v -> {
+            haptic(v);
+            db.removeLastWin(key(selected), Db.WIN_CRAVING);
+            refresh();
+            return true;
+        });
+        a.findViewById(R.id.craving_plus).setOnClickListener(v -> craving.performClick());
+        workoutCard.setOnClickListener(v -> {
+            haptic(v);
+            String d = key(selected);
+            if (db.winDays(d, d, Db.WIN_WORKOUT) > 0) db.removeLastWin(d, Db.WIN_WORKOUT);
+            else db.addWin(d, Db.WIN_WORKOUT);
+            refresh();
+            bounce(workoutCard);
+        });
+        a.findViewById(R.id.steps_card).setOnClickListener(v -> { haptic(v); stepsTapped(); });
+        a.findViewById(R.id.weighin_row).setOnClickListener(v -> {
+            haptic(v);
+            editWeight(a, key(selected), this::refresh);
+        });
         a.findViewById(R.id.add_meal).setOnClickListener(v -> { haptic(v); chooseSource(); });
-        a.findViewById(R.id.api_key).setOnClickListener(v -> { haptic(v); editKey(); });
     }
 
     // ---------- rendering ----------
@@ -84,12 +136,26 @@ final class Journal {
         String day = key(selected);
         renderTitle();
         renderWeek();
-        renderWeight(day);
+        renderBudget(day);
+        renderWins(day);
+        renderSteps(day);
+        renderWeighin(day);
         renderMeals(day);
+        int s = db.streak(Days.today());
+        streak.setText(s + "-day streak");
+        streak.setVisibility(s >= 2 ? View.VISIBLE : View.INVISIBLE);
+    }
+
+    /** Re-reads the step counter, then refreshes. */
+    void refreshSteps() {
+        exec.execute(() -> {
+            StepTracker.readBlocking(a);
+            main.post(this::refresh);
+        });
     }
 
     private void renderTitle() {
-        boolean today = key(selected).equals(key(Calendar.getInstance()));
+        boolean today = key(selected).equals(Days.today());
         String first = today ? "Today," : new SimpleDateFormat("EEEE,", Locale.getDefault())
                 .format(selected.getTime());
         String second = new SimpleDateFormat("d MMMM", Locale.getDefault()).format(selected.getTime());
@@ -104,17 +170,15 @@ final class Journal {
 
     private void renderWeek() {
         weekStrip.removeAllViews();
-        Calendar today = Calendar.getInstance();
-        Calendar start = (Calendar) today.clone();
-        start.add(Calendar.DAY_OF_MONTH, -6);
-        Set<String> withData = db.daysWithData(key(start), key(today));
+        String today = Days.today();
+        String start = Days.plus(today, -6);
+        Set<String> withData = db.daysWithData(start, today);
         String sel = key(selected);
         SimpleDateFormat letter = new SimpleDateFormat("EEEEE", Locale.getDefault());
 
-        Calendar d = (Calendar) start.clone();
         for (int i = 0; i < 7; i++) {
-            final Calendar day = (Calendar) d.clone();
-            String k = key(day);
+            final String k = Days.plus(start, i);
+            final Calendar day = Days.parse(k);
 
             LinearLayout cell = new LinearLayout(a);
             cell.setOrientation(LinearLayout.VERTICAL);
@@ -156,38 +220,83 @@ final class Journal {
                 refresh();
             });
             weekStrip.addView(cell);
-            d.add(Calendar.DAY_OF_MONTH, 1);
         }
     }
 
-    private void renderWeight(String day) {
-        Double w = db.weight(day);
-        Double prev = db.weightBefore(day);
-        weightValue.setText(w == null ? "—" : fmt1(w));
-        weightHint.setText(w == null ? "Tap to log" : "");
-        if (w != null && prev != null) {
-            double diff = w - prev;
-            weightDelta.setText(Math.abs(diff) < 0.05 ? "same as last entry"
-                    : String.format(Locale.getDefault(), "%+.1f vs last entry", diff));
+    private void renderBudget(String day) {
+        int[] t = db.totals(day);
+        int target = Goals.targetKcal(a), pTarget = Goals.targetProtein(a);
+        eaten.setText(String.format(Locale.getDefault(), "%,d kcal", t[0]));
+        if (target > 0) {
+            int left = target - t[0];
+            budgetLabel.setText(left >= 0 ? "Left for today" : "Over today");
+            budgetOf.setText(String.format(Locale.getDefault(), "of %,d", target));
+            budgetValue.setText(String.format(Locale.getDefault(), "%,d", Math.abs(left)));
+            budgetValue.setTextColor(a.getColor(left >= 0 ? R.color.cream : R.color.accent));
+            budgetBar.setVisibility(View.VISIBLE);
+            budgetBar.setProgress(t[0] / (float) target);
+            protein.setText(String.format(Locale.getDefault(), "%d / %d g", t[1], pTarget));
+            proteinBar.setVisibility(View.VISIBLE);
+            proteinBar.setProgress(Math.min(1f, pTarget > 0 ? t[1] / (float) pTarget : 0));
         } else {
-            weightDelta.setText("");
+            budgetLabel.setText("Eaten so far");
+            budgetOf.setText("Set a target  →");
+            budgetValue.setText(String.format(Locale.getDefault(), "%,d", t[0]));
+            budgetValue.setTextColor(a.getColor(R.color.cream));
+            budgetBar.setVisibility(View.GONE);
+            protein.setText(t[1] + " g");
+            proteinBar.setVisibility(View.GONE);
         }
-        chart.setData(db.recentWeights(day, 14));
+    }
+
+    private void renderWins(String day) {
+        cravingCount.setText(String.valueOf(db.winCount(day, day, Db.WIN_CRAVING)));
+        boolean done = db.winDays(day, day, Db.WIN_WORKOUT) > 0;
+        workoutCard.setSelected(done);
+        int fg = a.getColor(done ? R.color.cream : R.color.ink);
+        workoutLabel.setTextColor(a.getColor(done ? R.color.cream_dim : R.color.ink_soft));
+        workoutValue.setTextColor(done ? a.getColor(R.color.accent) : fg);
+        workoutValue.setText(done ? "Done." : "Not yet");
+        workoutSub.setTextColor(a.getColor(done ? R.color.cream_dim : R.color.ink_soft));
+        workoutSub.setText(done ? "Tap to undo" : "Tap when you've moved");
+    }
+
+    private void renderSteps(String day) {
+        int goal = Goals.stepGoal(a);
+        if (!StepTracker.hasSensor(a)) {
+            stepsValue.setText("—");
+            stepsSub.setText("No step sensor on this phone");
+            stepsBar.setProgress(0);
+            return;
+        }
+        if (!StepTracker.hasPermission(a)) {
+            stepsValue.setText("—");
+            stepsSub.setText("Tap to turn on");
+            stepsBar.setProgress(0);
+            return;
+        }
+        Integer s = db.steps(day);
+        int steps = s == null ? 0 : s;
+        stepsValue.setText(String.format(Locale.getDefault(), "%,d", steps));
+        stepsSub.setText(String.format(Locale.getDefault(), "of %,d", goal));
+        stepsBar.setProgress(steps / (float) goal);
+    }
+
+    private void renderWeighin(String day) {
+        Double w = db.weight(day);
+        if (w == null) {
+            weighinText.setText(key(selected).equals(Days.today()) ? "Log today's weight" : "Log weight for this day");
+            weighinEnd.setText("→");
+        } else {
+            weighinText.setText("Weighed in");
+            weighinEnd.setText(String.format(Locale.getDefault(), "%.1f kg", w));
+        }
     }
 
     private void renderMeals(String day) {
         List<Db.Meal> meals = db.meals(day);
         mealList.removeAllViews();
-        int total = 0;
-        boolean anyPending = false;
-        for (Db.Meal m : meals) {
-            total += m.kcal;
-            if ("pending".equals(m.status)) anyPending = true;
-            mealList.addView(mealRow(m));
-        }
-        kcalTotal.setText(String.format(Locale.getDefault(), "%,d", total));
-        String plates = meals.size() == 1 ? "1 plate" : meals.size() + " plates";
-        platesCount.setText(anyPending ? plates + " · estimating…" : plates);
+        for (Db.Meal m : meals) mealList.addView(mealRow(m));
         empty.setVisibility(meals.isEmpty() ? View.VISIBLE : View.GONE);
     }
 
@@ -226,9 +335,9 @@ final class Journal {
         String sub;
         switch (m.status == null ? "" : m.status) {
             case "pending": sub = time + " · estimating…"; break;
-            case "nokey": sub = time + " · add an AI key, or tap to enter kcal"; break;
+            case "nokey": sub = time + " · add an AI key, or tap to enter"; break;
             case "error": sub = time + " · couldn't estimate, tap to retry"; break;
-            default: sub = time;
+            default: sub = time + (m.protein > 0 ? " · " + m.protein + " g protein" : "");
         }
         TextView meta = new TextView(a);
         meta.setText(sub);
@@ -247,31 +356,63 @@ final class Journal {
         return row;
     }
 
+    // ---------- steps ----------
+
+    private void stepsTapped() {
+        if (!StepTracker.hasSensor(a)) {
+            toast("This phone doesn't have a step counter");
+            return;
+        }
+        if (!StepTracker.hasPermission(a) && Build.VERSION.SDK_INT >= 29) {
+            a.requestPermissions(new String[]{android.Manifest.permission.ACTIVITY_RECOGNITION}, REQ_STEPS);
+            return;
+        }
+        final int[] goals = {6000, 8000, 10000, 12000};
+        String[] labels = new String[goals.length];
+        for (int i = 0; i < goals.length; i++) labels[i] = String.format(Locale.getDefault(), "%,d steps", goals[i]);
+        new AlertDialog.Builder(a)
+                .setTitle("Daily step goal")
+                .setItems(labels, (d, which) -> {
+                    prefs.edit().putInt(Goals.STEP_GOAL, goals[which]).apply();
+                    refresh();
+                })
+                .show();
+    }
+
     // ---------- weight ----------
 
-    private void editWeight() {
-        String day = key(selected);
+    static void editWeight(Activity a, String day, Runnable done) {
+        Db db = Db.get(a);
         Double cur = db.weight(day);
-        if (cur == null) cur = db.weightBefore(day);
-        EditText in = field(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL,
-                "kg", cur == null ? "" : fmt1(cur));
+        if (cur == null) cur = db.latestWeight();
+        EditText in = new EditText(a);
+        in.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        in.setHint("kg");
+        in.setText(cur == null ? "" : String.format(Locale.US, "%.1f", cur));
+        in.setSelection(in.getText().length());
+        LinearLayout box = new LinearLayout(a);
+        box.setPadding(Math.round(24 * a.getResources().getDisplayMetrics().density), 0,
+                Math.round(24 * a.getResources().getDisplayMetrics().density), 0);
+        box.addView(in, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
         AlertDialog.Builder b = new AlertDialog.Builder(a)
                 .setTitle("Weight for " + new SimpleDateFormat("d MMM", Locale.getDefault())
-                        .format(selected.getTime()))
-                .setView(wrap(in))
+                        .format(Days.parse(day).getTime()))
+                .setMessage("Same time each day works best, ideally in the morning.")
+                .setView(box)
                 .setPositiveButton("Save", (d, w) -> {
                     try {
                         double kg = Double.parseDouble(in.getText().toString().replace(',', '.'));
                         if (kg < 20 || kg > 400) throw new NumberFormatException();
                         db.setWeight(day, kg);
-                        refresh();
+                        done.run();
                     } catch (NumberFormatException e) {
-                        toast("Enter a weight in kg, like 72.4");
+                        Toast.makeText(a, "Enter a weight in kg, like 72.4", Toast.LENGTH_LONG).show();
                     }
                 })
                 .setNegativeButton("Cancel", null);
         if (db.weight(day) != null) {
-            b.setNeutralButton("Clear", (d, w) -> { db.deleteWeight(day); refresh(); });
+            b.setNeutralButton("Clear", (d, w) -> { db.deleteWeight(day); done.run(); });
         }
         b.show();
     }
@@ -362,7 +503,7 @@ final class Journal {
         main.post(this::refresh);
         try {
             CalorieEstimator.Result r = CalorieEstimator.estimate(f, apiKey);
-            db.updateMeal(id, r.label, r.kcal, "done", r.items);
+            db.updateMeal(id, r.label, r.kcal, r.protein, "done", r.items);
         } catch (Exception e) {
             db.setStatus(id, "error");
             String msg = e.getMessage() == null ? "No connection" : e.getMessage();
@@ -389,18 +530,19 @@ final class Journal {
                 "What was it?", m.label == null ? "" : m.label);
         EditText kcal = field(InputType.TYPE_CLASS_NUMBER, "Calories (kcal)",
                 m.kcal > 0 ? String.valueOf(m.kcal) : "");
+        EditText protein = field(InputType.TYPE_CLASS_NUMBER, "Protein (g)",
+                m.protein > 0 ? String.valueOf(m.protein) : "");
         box.addView(label);
         box.addView(kcal);
+        box.addView(protein);
 
         AlertDialog.Builder b = new AlertDialog.Builder(a)
                 .setTitle("Edit meal")
                 .setView(box)
                 .setPositiveButton("Save", (d, w) -> {
-                    int k = 0;
-                    try { k = Integer.parseInt(kcal.getText().toString().trim()); }
-                    catch (NumberFormatException ignored) {}
+                    int k = parse(kcal), pr = parse(protein);
                     String l = label.getText().toString().trim();
-                    db.updateMeal(m.id, l.isEmpty() ? "Meal" : l, Math.max(0, k), "manual", null);
+                    db.updateMeal(m.id, l.isEmpty() ? "Meal" : l, k, pr, "manual", null);
                     refresh();
                 })
                 .setNegativeButton("Delete", (d, w) -> new AlertDialog.Builder(a)
@@ -422,10 +564,17 @@ final class Journal {
 
     // ---------- API key ----------
 
-    private void editKey() {
-        EditText in = field(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD,
-                "sk-ant-…", prefs.getString(KEY_API, ""));
-        LinearLayout box = wrap(in);
+    static void editKey(Activity a) {
+        SharedPreferences prefs = NudgeScheduler.prefs(a);
+        EditText in = new EditText(a);
+        in.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        in.setHint("sk-ant-…");
+        in.setText(prefs.getString(KEY_API, ""));
+        int pad = Math.round(24 * a.getResources().getDisplayMetrics().density);
+        LinearLayout box = new LinearLayout(a);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(pad, pad / 3, pad, 0);
+        box.addView(in);
         TextView note = new TextView(a);
         note.setText("Calorie estimates come from Claude. Each meal photo is sent to Anthropic's API "
                 + "with your own key (create one at console.anthropic.com). Photos otherwise stay "
@@ -433,14 +582,15 @@ final class Journal {
         note.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         note.setTextColor(a.getColor(R.color.ink_soft));
         note.setLineSpacing(0, 1.3f);
-        note.setPadding(0, dp(12), 0, 0);
+        note.setPadding(0, pad / 2, 0, 0);
         box.addView(note);
         new AlertDialog.Builder(a)
                 .setTitle("AI calorie estimates")
                 .setView(box)
                 .setPositiveButton("Save", (d, w) -> {
                     prefs.edit().putString(KEY_API, in.getText().toString().trim()).apply();
-                    toast(in.getText().toString().trim().isEmpty() ? "Key removed" : "Key saved");
+                    Toast.makeText(a, in.getText().toString().trim().isEmpty() ? "Key removed" : "Key saved",
+                            Toast.LENGTH_SHORT).show();
                 })
                 .setNegativeButton("Cancel", null)
                 .show();
@@ -465,9 +615,20 @@ final class Journal {
         return box;
     }
 
-    private String key(Calendar c) { return keyFmt.format(c.getTime()); }
+    private String key(Calendar c) { return Days.key(c); }
 
-    private String fmt1(double v) { return String.format(Locale.getDefault(), "%.1f", v); }
+    private int parse(EditText e) {
+        try { return Math.max(0, Integer.parseInt(e.getText().toString().trim())); }
+        catch (NumberFormatException x) { return 0; }
+    }
+
+    private void bounce(View v) {
+        v.animate().cancel();
+        v.setScaleX(0.92f);
+        v.setScaleY(0.92f);
+        v.animate().scaleX(1f).scaleY(1f).setDuration(320)
+                .setInterpolator(new OvershootInterpolator(3f)).start();
+    }
 
     private int dp(int v) { return Math.round(v * a.getResources().getDisplayMetrics().density); }
 
