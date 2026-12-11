@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="icon_bg">#2E7D5B</color>
+    <color name="cream">#F4EFE6</color>
+    <color name="sand">#E8E0D1</color>
+    <color name="ink">#1B1B18</color>
+    <color name="ink_soft">#6B675E</color>
+    <color name="accent">#FF5A36</color>
+    <color name="cream_dim">#A9A395</color>
+    <color name="icon_bg">#1B1B18</color>
 </resources>

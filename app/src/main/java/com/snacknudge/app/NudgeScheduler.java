@@ -105,6 +105,7 @@ public final class NudgeScheduler {
 
         Notification n = new Notification.Builder(c, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_nudge)
+                .setColor(0xFFFF5A36)
                 .setContentTitle(c.getString(R.string.nudge_title))
                 .setContentText(msgs[idx])
                 .setStyle(new Notification.BigTextStyle().bigText(msgs[idx]))

@@ -4,14 +4,20 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.TimePickerDialog;
 import android.content.pm.PackageManager;
+import android.graphics.Typeface;
 import android.os.Build;
 import android.os.Bundle;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.StyleSpan;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.view.View;
-import android.widget.AdapterView;
-import android.widget.ArrayAdapter;
-import android.widget.Button;
-import android.widget.Spinner;
-import android.widget.Switch;
+import android.view.animation.OvershootInterpolator;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -23,9 +29,9 @@ public class MainActivity extends Activity {
 
     private static final int[] INTERVALS = {15, 30, 45, 60, 90};
 
-    private Switch toggle;
-    private Button startBtn, endBtn;
-    private TextView status;
+    private TextView toggle, statusLabel, count, countCaption, next, startTime, endTime;
+    private ImageView statusDot;
+    private LinearLayout chips;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -40,44 +46,48 @@ public class MainActivity extends Activity {
         }
 
         toggle = findViewById(R.id.toggle);
-        startBtn = findViewById(R.id.start_btn);
-        endBtn = findViewById(R.id.end_btn);
-        status = findViewById(R.id.status);
-        Spinner spinner = findViewById(R.id.interval);
-        Button testBtn = findViewById(R.id.test_btn);
+        statusLabel = findViewById(R.id.status_label);
+        statusDot = findViewById(R.id.status_dot);
+        count = findViewById(R.id.count);
+        countCaption = findViewById(R.id.count_caption);
+        next = findViewById(R.id.next);
+        startTime = findViewById(R.id.start_time);
+        endTime = findViewById(R.id.end_time);
+        chips = findViewById(R.id.chips);
 
-        // Interval picker
-        String[] labels = new String[INTERVALS.length];
-        int selected = 1;
-        for (int i = 0; i < INTERVALS.length; i++) {
-            labels[i] = "Every " + INTERVALS[i] + " min";
-            if (INTERVALS[i] == NudgeScheduler.interval(this)) selected = i;
-        }
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(this,
-                android.R.layout.simple_spinner_item, labels);
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        spinner.setAdapter(adapter);
-        spinner.setSelection(selected);
-        spinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override public void onItemSelected(AdapterView<?> p, View v, int pos, long id) {
-                if (INTERVALS[pos] != NudgeScheduler.interval(MainActivity.this)) {
-                    NudgeScheduler.prefs(MainActivity.this).edit()
-                            .putInt(NudgeScheduler.KEY_INTERVAL, INTERVALS[pos]).apply();
-                    reschedule();
-                }
-            }
-            @Override public void onNothingSelected(AdapterView<?> p) {}
-        });
+        // "Hungry, / or habit?" with the last word in italic tomato
+        String h = "Hungry,\nor habit?";
+        SpannableString s = new SpannableString(h);
+        int from = h.indexOf("habit?");
+        s.setSpan(new StyleSpan(Typeface.ITALIC), from, h.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        s.setSpan(new ForegroundColorSpan(getColor(R.color.accent)), from, h.length(),
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        ((TextView) findViewById(R.id.headline)).setText(s);
 
-        toggle.setChecked(NudgeScheduler.isEnabled(this));
-        toggle.setOnCheckedChangeListener((b, on) -> {
+        buildChips();
+
+        toggle.setOnClickListener(v -> {
+            haptic(v);
+            boolean on = !NudgeScheduler.isEnabled(this);
             NudgeScheduler.prefs(this).edit().putBoolean(NudgeScheduler.KEY_ENABLED, on).apply();
+            bounce(v);
             reschedule();
         });
 
-        startBtn.setOnClickListener(v -> pickTime(NudgeScheduler.KEY_START, NudgeScheduler.startMin(this)));
-        endBtn.setOnClickListener(v -> pickTime(NudgeScheduler.KEY_END, NudgeScheduler.endMin(this)));
-        testBtn.setOnClickListener(v -> NudgeScheduler.showNudge(this));
+        findViewById(R.id.start_card).setOnClickListener(v -> {
+            haptic(v);
+            pickTime(NudgeScheduler.KEY_START, NudgeScheduler.startMin(this));
+        });
+        findViewById(R.id.end_card).setOnClickListener(v -> {
+            haptic(v);
+            pickTime(NudgeScheduler.KEY_END, NudgeScheduler.endMin(this));
+        });
+        findViewById(R.id.test).setOnClickListener(v -> {
+            haptic(v);
+            NudgeScheduler.showNudge(this);
+            refresh(null);
+            bounce(count);
+        });
 
         refresh(null);
     }
@@ -88,6 +98,34 @@ public class MainActivity extends Activity {
         refresh(null);
     }
 
+    private void buildChips() {
+        chips.removeAllViews();
+        int gap = dp(8);
+        for (int i = 0; i < INTERVALS.length; i++) {
+            final int minutes = INTERVALS[i];
+            TextView chip = new TextView(this);
+            chip.setText(String.valueOf(minutes));
+            chip.setGravity(Gravity.CENTER);
+            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+            chip.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            chip.setTextColor(getColorStateList(R.color.chip_text));
+            chip.setBackgroundResource(R.drawable.bg_chip);
+            chip.setTag(minutes);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
+                    LinearLayout.LayoutParams.MATCH_PARENT, 1f);
+            if (i > 0) lp.setMarginStart(gap);
+            chip.setLayoutParams(lp);
+            chip.setOnClickListener(v -> {
+                haptic(v);
+                NudgeScheduler.prefs(this).edit()
+                        .putInt(NudgeScheduler.KEY_INTERVAL, minutes).apply();
+                bounce(v);
+                reschedule();
+            });
+            chips.addView(chip);
+        }
+    }
+
     private void pickTime(String key, int current) {
         new TimePickerDialog(this, (view, h, m) -> {
             NudgeScheduler.prefs(this).edit().putInt(key, h * 60 + m).apply();
@@ -96,28 +134,59 @@ public class MainActivity extends Activity {
     }
 
     private void reschedule() {
-        Long next = null;
+        Long nextAt = null;
         if (NudgeScheduler.isEnabled(this)) {
-            next = NudgeScheduler.scheduleNext(this);
+            nextAt = NudgeScheduler.scheduleNext(this);
         } else {
             NudgeScheduler.cancel(this);
         }
-        refresh(next);
+        refresh(nextAt);
     }
 
-    private void refresh(Long next) {
-        startBtn.setText("From  " + fmt(NudgeScheduler.startMin(this)));
-        endBtn.setText("Until  " + fmt(NudgeScheduler.endMin(this)));
-        StringBuilder s = new StringBuilder();
-        if (NudgeScheduler.isEnabled(this)) {
-            long at = next != null ? next : NudgeScheduler.nextTriggerMillis(this);
-            s.append("On. Next nudge around ")
-             .append(DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date(at)));
+    private void refresh(Long nextAt) {
+        boolean on = NudgeScheduler.isEnabled(this);
+
+        statusLabel.setText(on ? "On" : "Paused");
+        statusDot.setAlpha(on ? 1f : 0.25f);
+
+        toggle.setSelected(on);
+        toggle.setText(on ? "Pause nudges" : "Start nudging");
+
+        int c = NudgeScheduler.todayCount(this);
+        count.setText(String.format(Locale.getDefault(), "%02d", c));
+        countCaption.setText(c == 1 ? "check-in so far" : "check-ins so far");
+
+        if (on) {
+            long at = nextAt != null ? nextAt : NudgeScheduler.nextTriggerMillis(this);
+            next.setText(DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date(at)));
         } else {
-            s.append("Off. Flip the switch to start.");
+            next.setText("—");
         }
-        s.append("\nNudges today: ").append(NudgeScheduler.todayCount(this));
-        status.setText(s.toString());
+
+        startTime.setText(fmt(NudgeScheduler.startMin(this)));
+        endTime.setText(fmt(NudgeScheduler.endMin(this)));
+
+        int interval = NudgeScheduler.interval(this);
+        for (int i = 0; i < chips.getChildCount(); i++) {
+            View chip = chips.getChildAt(i);
+            chip.setSelected(((Integer) chip.getTag()) == interval);
+        }
+    }
+
+    private void bounce(View v) {
+        v.animate().cancel();
+        v.setScaleX(0.94f);
+        v.setScaleY(0.94f);
+        v.animate().scaleX(1f).scaleY(1f).setDuration(280)
+                .setInterpolator(new OvershootInterpolator(3f)).start();
+    }
+
+    private void haptic(View v) {
+        v.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
+    }
+
+    private int dp(int v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
     }
 
     private String fmt(int minutes) {
