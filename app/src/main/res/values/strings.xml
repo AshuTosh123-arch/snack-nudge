@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Snack Nudge</string>
+    <string name="headline">Snack Nudge</string>
+    <string name="subline">A gentle check-in between meals: hungry, or just habit?</string>
+    <string name="toggle_label">Nudges on</string>
+    <string name="how_often">How often</string>
+    <string name="active_hours">Active hours</string>
+    <string name="test_button">Send a test nudge</string>
+    <string name="channel_name">Snack nudges</string>
+    <string name="channel_desc">Periodic reminders to pause before snacking</string>
+    <string name="nudge_title">Quick check-in 🌿</string>
+
+    <string-array name="nudges">
+        <item>Hungry, or just bored? Give it 10 minutes and see.</item>
+        <item>Try a glass of water first. Thirst often feels like hunger.</item>
+        <item>Is this a snack you planned, or one that just happened?</item>
+        <item>Stretch for a minute, then decide if you still want it.</item>
+        <item>Next proper meal is coming. Can this wait until then?</item>
+        <item>Stressed? A short walk might help more than a snack.</item>
+        <item>Chew some gum or have a cup of tea instead?</item>
+        <item>Doing great. Stay with your plan.</item>
+        <item>If you really are hungry, eat something real and sit down for it.</item>
+        <item>Hands busy? Out of sight, out of mind: keep snacks out of reach.</item>
+    </string-array>
+</resources>
