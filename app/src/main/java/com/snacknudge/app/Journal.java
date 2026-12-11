@@ -41,7 +41,7 @@ final class Journal {
 
     static final int REQ_CAMERA = 201;
     static final int REQ_GALLERY = 202;
-    private static final String KEY_API = "anthropic_key";
+    private static final String KEY_API = NudgeScheduler.KEY_API;
     private static final String KEY_PENDING = "pending_photo";
     private static final String KEY_PENDING_DAY = "pending_day";
 

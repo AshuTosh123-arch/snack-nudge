@@ -87,9 +87,15 @@ public class MainActivity extends Activity {
         });
         findViewById(R.id.test).setOnClickListener(v -> {
             haptic(v);
-            NudgeScheduler.showNudge(this);
-            refresh(null);
-            bounce(count);
+            v.setEnabled(false);
+            new Thread(() -> {
+                NudgeScheduler.showNudge(getApplicationContext());
+                runOnUiThread(() -> {
+                    v.setEnabled(true);
+                    refresh(null);
+                    bounce(count);
+                });
+            }).start();
         });
 
         refresh(null);

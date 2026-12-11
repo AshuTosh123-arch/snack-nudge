@@ -21,7 +21,7 @@ public final class NudgeScheduler {
     static final String KEY_INTERVAL = "interval_min";
     static final String KEY_START = "start_min";   // minutes after midnight
     static final String KEY_END = "end_min";
-    static final String KEY_MSG_INDEX = "msg_index";
+    static final String KEY_API = "anthropic_key";
     static final String KEY_COUNT_DAY = "count_day";
     static final String KEY_COUNT = "count";
 
@@ -85,17 +85,20 @@ public final class NudgeScheduler {
         c.getSystemService(NotificationManager.class).createNotificationChannel(ch);
     }
 
+    /** Picks a roast and shows it. Does network work, so call off the main thread. */
     static void showNudge(Context c) {
+        String[] tm = NudgeWriter.next(c);
+        showNudge(c, tm[0], tm[1]);
+    }
+
+    static void showNudge(Context c, String title, String msg) {
         ensureChannel(c);
-        String[] msgs = c.getResources().getStringArray(R.array.nudges);
         SharedPreferences p = prefs(c);
-        int idx = p.getInt(KEY_MSG_INDEX, 0) % msgs.length;
 
         // Count today's nudges
         int today = Calendar.getInstance().get(Calendar.DAY_OF_YEAR);
         int count = p.getInt(KEY_COUNT_DAY, -1) == today ? p.getInt(KEY_COUNT, 0) + 1 : 1;
-        p.edit().putInt(KEY_MSG_INDEX, idx + 1)
-                .putInt(KEY_COUNT_DAY, today)
+        p.edit().putInt(KEY_COUNT_DAY, today)
                 .putInt(KEY_COUNT, count)
                 .apply();
 
@@ -106,9 +109,9 @@ public final class NudgeScheduler {
         Notification n = new Notification.Builder(c, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_nudge)
                 .setColor(0xFFFF5A36)
-                .setContentTitle(c.getString(R.string.nudge_title))
-                .setContentText(msgs[idx])
-                .setStyle(new Notification.BigTextStyle().bigText(msgs[idx]))
+                .setContentTitle(title)
+                .setContentText(msg)
+                .setStyle(new Notification.BigTextStyle().bigText(msg))
                 .setContentIntent(open)
                 .setAutoCancel(true)
                 .build();

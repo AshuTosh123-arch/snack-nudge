@@ -5,14 +5,8 @@ import android.util.Base64;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.nio.charset.StandardCharsets;
 
 /** Sends a meal photo to Claude and asks for a calorie estimate. */
 final class CalorieEstimator {
@@ -35,7 +29,7 @@ final class CalorieEstimator {
     private CalorieEstimator() {}
 
     static Result estimate(File photo, String apiKey) throws Exception {
-        String b64 = Base64.encodeToString(readAll(new FileInputStream(photo)), Base64.NO_WRAP);
+        String b64 = Base64.encodeToString(ClaudeApi.readAll(new FileInputStream(photo)), Base64.NO_WRAP);
 
         JSONObject image = new JSONObject()
                 .put("type", "image")
@@ -51,34 +45,7 @@ final class CalorieEstimator {
                         .put("role", "user")
                         .put("content", new JSONArray().put(image).put(text))));
 
-        HttpURLConnection con = (HttpURLConnection)
-                new URL("https://api.anthropic.com/v1/messages").openConnection();
-        con.setRequestMethod("POST");
-        con.setConnectTimeout(20000);
-        con.setReadTimeout(60000);
-        con.setDoOutput(true);
-        con.setRequestProperty("content-type", "application/json");
-        con.setRequestProperty("x-api-key", apiKey.trim());
-        con.setRequestProperty("anthropic-version", "2023-06-01");
-        try (OutputStream os = con.getOutputStream()) {
-            os.write(body.toString().getBytes(StandardCharsets.UTF_8));
-        }
-
-        int code = con.getResponseCode();
-        InputStream is = code >= 200 && code < 300 ? con.getInputStream() : con.getErrorStream();
-        String resp = is == null ? "" : new String(readAll(is), StandardCharsets.UTF_8);
-        con.disconnect();
-
-        if (code < 200 || code >= 300) {
-            String msg = "HTTP " + code;
-            try {
-                msg = new JSONObject(resp).getJSONObject("error").getString("message");
-            } catch (Exception ignored) {}
-            if (code == 401) msg = "That API key was rejected";
-            throw new Exception(msg);
-        }
-
-        String out = new JSONObject(resp).getJSONArray("content").getJSONObject(0).getString("text");
+        String out = ClaudeApi.send(apiKey, body, 20000, 60000);
         int a = out.indexOf('{'), b = out.lastIndexOf('}');
         if (a < 0 || b <= a) throw new Exception("Unexpected reply");
         JSONObject j = new JSONObject(out.substring(a, b + 1));
@@ -97,14 +64,5 @@ final class CalorieEstimator {
         }
         r.items = sb.toString();
         return r;
-    }
-
-    private static byte[] readAll(InputStream in) throws java.io.IOException {
-        try (InputStream i = in; ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
-            byte[] buf = new byte[16384];
-            int n;
-            while ((n = i.read(buf)) > 0) bos.write(buf, 0, n);
-            return bos.toByteArray();
-        }
     }
 }
